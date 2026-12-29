@@ -1,0 +1,335 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>コース提供ボード</title>
+<meta name="claude:search" content="レストランのコース料理の提供状況を席ごとに管理するiPad向けの表。料理ごとに調理中と提供済みをタップで記録し、卓番号、人数、時間も入力する。紙の提供管理表の代わり。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+/* 紙の伝票と同じ「料理=行 / 席=列」の表 */
+:root{--bg:#eef0f3;--card:#ffffff;--ink:#1a2233;--sub:#5a6478;--line:#cfd4dd;--accent:#27408b;--on-accent:#fff;
+--cook:#ffc247;--cook-ink:#3a2600;--done:#1f7a4d;--done-ink:#fff;--done-bg:#dcefe4;--cook-bg:#fff1d2;--warn:#b42318;
+--font:"Zen Kaku Gothic New","Hiragino Sans",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151c;--card:#1b202a;--ink:#e8ebf2;--sub:#9aa3b5;--line:#343b49;--accent:#9db1f5;--on-accent:#111729;--cook:#f0b43c;--cook-ink:#2a1b00;--done:#4cbb83;--done-ink:#07200f;--done-bg:#17362a;--cook-bg:#3b2f13;--warn:#ff8a7d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12151c;--card:#1b202a;--ink:#e8ebf2;--sub:#9aa3b5;--line:#343b49;--accent:#9db1f5;--on-accent:#111729;--cook:#f0b43c;--cook-ink:#2a1b00;--done:#4cbb83;--done-ink:#07200f;--done-bg:#17362a;--cook-bg:#3b2f13;--warn:#ff8a7d;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{font-size:14px;background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:500;display:flex;flex-direction:column;gap:6px;padding-block:6px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;border:1px solid var(--line);background:var(--card);border-radius:6px;min-height:40px;padding:0 12px}
+button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+h1{font-size:18px;font-weight:900;margin:0}
+#status{font-size:12px;color:var(--sub);margin-right:auto}
+#status.bad{color:var(--warn);font-weight:700}
+#wrap{flex:1;min-height:200px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:separate;border-spacing:0;height:100%}
+thead tr{height:1px}
+th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--card)}
+thead th{position:sticky;top:0;z-index:2;border-bottom:2px solid var(--ink);padding:2px 4px;vertical-align:top;line-height:1.25}
+tbody th{position:sticky;left:0;z-index:1;width:96px;min-width:96px;text-align:left;padding:0 8px;font-size:15px;border-right:2px solid var(--ink)}
+thead th:first-child{left:0;z-index:3;border-right:2px solid var(--ink)}
+td,thead th+th{width:144px;min-width:144px}
+td{padding:2px 4px;height:40px;vertical-align:middle}
+td.c{background:var(--cook-bg)}td.s{background:var(--done-bg)}
+.seat{display:block;width:100%;min-height:0;border:0;background:none;padding:0;line-height:1.25}
+.seat span{display:block;font-size:12px;color:var(--sub)}
+.seat span.who{display:flex;justify-content:center;align-items:baseline;gap:8px;font-size:15px;color:var(--ink);white-space:nowrap}
+.seat b{font-size:21px;font-weight:900;font-variant-numeric:tabular-nums}
+.since{display:block;font-size:12px;color:var(--sub);text-align:center;font-weight:500}
+.since.late{color:var(--warn);font-weight:900}
+.memo{display:block;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.pair button{min-height:36px;padding:0 2px;font-size:14px;font-weight:700;color:var(--sub)}
+.pair button[data-k="c"][aria-pressed="true"]{background:var(--cook);color:var(--cook-ink);border-color:var(--cook)}
+.pair button[data-k="s"][aria-pressed="true"]{background:var(--done);color:var(--done-ink);border-color:var(--done)}
+.menu{font-weight:900;color:var(--ink)!important}
+.rice legend{grid-column:1/-1}
+thead th.corner{vertical-align:middle}
+.remain{display:block;text-align:center;font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}
+.remain.late{color:var(--warn)}
+select{display:block;width:100%;min-height:44px;font:inherit;font-size:18px;color:var(--ink);padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-top:4px}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.times input{min-width:0}
+td.none{text-align:center;color:var(--sub);background:var(--bg)}
+fieldset{border:0;padding:0;margin:0 0 8px;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;min-width:0}
+legend{font-size:13px;color:var(--sub);margin-bottom:4px}
+fieldset label{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:6px;font-size:16px;color:var(--ink)}
+fieldset label:has(:checked){border:2px solid var(--accent);font-weight:900}
+fieldset input{width:20px;min-height:20px;margin:0;display:inline}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 20px}
+.cols>div{min-width:0}
+.arrive{width:100%;min-height:34px;margin-top:2px}
+thead th.wait{background:var(--bg)}
+thead th.wait>:not(.arrive),td.wait>*,td.wait.none{opacity:.4}
+td.wait{background:var(--bg)}
+#empty{padding:32px 16px;text-align:center;color:var(--sub)}
+dialog{max-height:calc(100% - 16px);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(760px,calc(100% - 32px));padding:14px 18px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{margin:0 0 8px;font-size:18px}
+label{display:block;font-size:13px;color:var(--sub);margin-bottom:8px}
+input{display:block;width:100%;min-height:44px;font-size:18px;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-top:4px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.actions .left{margin-right:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0}
+.err{color:var(--warn);font-size:13px;margin:0 0 8px}
+</style>
+
+<header>
+  <h1>コース提供ボード</h1>
+  <span id="status" role="status">読み込み中…</span>
+  <button id="history">終了した席</button>
+  <button id="add" class="primary" disabled>＋ 席を追加</button>
+</header>
+<div id="wrap"></div>
+
+<dialog id="edit">
+  <form id="form" novalidate>
+    <h2 id="editTitle"></h2>
+    <div class="cols"><div>
+    <fieldset><legend>来店</legend>
+      <label><input type="radio" name="arrive" value="0">来店待ち</label>
+      <label><input type="radio" name="arrive" value="1">来店済み</label>
+    </fieldset>
+    <div class="times"><label>卓番号<select id="seat"></select></label><label>人数<select id="people"></select></label></div>
+    <div class="times"><label>開始時間<select id="time"></select></label><label>終了時間<select id="end"></select></label></div>
+    <label>メモ（アレルギーなど）<input id="memo" autocomplete="off"></label>
+    </div><div>
+    <fieldset><legend>コース</legend>
+      <label><input type="radio" name="menu" value="A">Aコース</label>
+      <label><input type="radio" name="menu" value="B">Bコース</label>
+      <label><input type="radio" name="menu" value="C">Cコース</label>
+      <label><input type="radio" name="menu" value="L">ランチコース</label>
+    </fieldset>
+    <fieldset class="rice"><legend>締めの料理（複数選べます。未定なら選ばない）</legend>
+      <label><input type="checkbox" name="rice" value="meshi">麦飯</label>
+      <label><input type="checkbox" name="rice" value="curry">カレー</label>
+      <label><input type="checkbox" name="rice" value="soup">スープ</label>
+      <label><input type="checkbox" name="rice" value="ojiya">おじや</label>
+</fieldset>
+    <fieldset><legend>デザート（未定なら選ばない）</legend>
+      <label><input type="checkbox" name="rice" value="pudding">プリン</label>
+      <label><input type="checkbox" name="rice" value="ice">アイス</label>
+    </fieldset>
+    </div></div>
+    <p class="err" id="err" hidden></p>
+    <div class="actions">
+      <button type="button" id="close" class="left">この席を終了</button>
+      <button type="button" id="cancel">キャンセル</button>
+      <button type="submit" class="primary">保存</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="past">
+  <h2>終了した席</h2>
+  <div id="pastList"></div>
+  <div class="actions" style="margin-top:12px"><button id="pastClose">閉じる</button></div>
+</dialog>
+
+<script>
+(() => {
+const COURSES = [["kakuni","角煮"],["tomato","トマト"],["zensai","前菜"],["sashimi","刺身"],["tataki","タタキ"],["steak","ステーキ"],["yaki","焼き"],["meshi","麦飯"],["curry","カレー"],["soup","スープ"],["ojiya","おじや"],["pudding","プリン"],["ice","アイス"]];
+const BASE = ["kakuni","tomato","zensai","tataki","yaki","meshi","curry","soup","ojiya","pudding","ice"];
+const MENUS = {
+  A: ["Aコース", BASE],
+  B: ["Bコース", [...BASE, "steak"]],
+  C: ["Cコース", [...BASE, "sashimi"]],
+  L: ["ランチコース", BASE]
+};
+const menuOf = t => MENUS[t.menu] || MENUS.A;
+const RICE = ["meshi","curry","soup","ojiya"], SWEET = ["pudding","ice"];
+const has = (t, k) => {
+  if (!menuOf(t)[1].includes(k)) return false;
+  const g = RICE.includes(k) ? RICE : SWEET.includes(k) ? SWEET : null;
+  return !g || !g.some(x => t.rice?.[x]) || !!t.rice[k];
+};
+const SEATS = [1,2,3,4,5,6,11,12,13,14,21,23,24,26,28,31,33];
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY = "course-board-v1";
+let tables = {}, col = null, editing = null, ready = false;
+const pending = {}, chains = {};
+
+function status(text, bad) { $("status").textContent = text; $("status").className = bad ? "bad" : ""; }
+function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(tables)); return true; } catch { return false; } }
+
+function save(id) {
+  render();
+  if (!col) { if (!saveLocal()) status("保存できません。画面を閉じると消えます", true); return; }
+  pending[id] = (pending[id] || 0) + 1;
+  chains[id] = (chains[id] || Promise.resolve()).then(async () => {
+    try {
+      if (tables[id]) await col.doc(id).set(tables[id]); else await col.doc(id).delete();
+      status("保存済み");
+    } catch (e) { status("保存できませんでした。通信を確認して、もう一度タップしてください", true); }
+    pending[id]--;
+  });
+}
+
+const sorted = closed => Object.entries(tables).filter(([, t]) => !!t.closed === closed).sort(([, a], [, b]) => waiting(a) - waiting(b) || (waiting(a) ? String(a.time).localeCompare(String(b.time)) : 0) || a.created - b.created);
+const waiting = t => t.arrived === false;
+const seatName = t => t.seat === "未定" ? "卓未定" : esc(t.seat) + "卓";
+
+function since(t) {
+  const times = Object.entries(t.st || {}).filter(([k, x]) => has(t, k) && x.s && x.at).map(([, x]) => x).map(x => x.at);
+  if (SWEET.some(k => has(t, k) && t.st?.[k]?.s)) return ["デザート提供済み", false];
+  if (!times.length) return ["未提供", false];
+  const m = Math.max(0, Math.floor((Date.now() - Math.max(...times)) / 60000));
+  return ["前の提供から " + m + "分", m >= 15];
+}
+
+function left(t) {
+  if (!t.time || !t.end) return ["終了時間なし", false];
+  const at = hm => { const d = new Date(t.arrivedAt || t.created), [h, m] = hm.split(":"); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const start = at(t.time); let end = at(t.end);
+  if (end <= start) end += 86400000;
+  const m = Math.ceil((end - Date.now()) / 60000);
+  return m > 0 ? ["残り " + m + "分", m <= 15] : ["終了時間 " + -m + "分超過", true];
+}
+
+function render() {
+  const wrap = $("wrap"), list = sorted(false);
+  const x = wrap.scrollLeft, y = wrap.scrollTop;
+  if (!list.length) {
+    wrap.innerHTML = '<div id="empty">' + (ready ? "「＋ 席を追加」で卓番号・人数・時間を入れてコースを選ぶと、ここに表が出ます。" : "読み込み中…") + "</div>";
+    return;
+  }
+  let h = "<table><thead><tr><th class='corner'>料理</th>";
+  for (const [id, t] of list) {
+    const [txt, late] = since(t);
+    const [rest, hurry] = left(t);
+    const state = waiting(t)
+      ? `<button class="arrive primary" data-arrive="${esc(id)}">来店した</button>`
+      : `<span class="remain${hurry ? " late" : ""}">${rest}</span><span class="since${late ? " late" : ""}">${txt}</span>`;
+    h += `<th class="${waiting(t) ? "wait" : ""}"><button class="seat" data-edit="${esc(id)}" aria-label="${seatName(t)}の席を編集"><span class="menu">${menuOf(t)[0]}</span><span class="who"><b>${seatName(t)}</b> ${esc(t.people)}名</span><span>${esc(t.time)}〜${esc(t.end)}${waiting(t) ? "　来店待ち" : ""}</span></button>${state}${t.memo ? `<span class="memo">※${esc(t.memo)}</span>` : ""}</th>`;
+  }
+  h += "</tr></thead><tbody>";
+  for (const [k, name] of COURSES) {
+    if (!list.some(([, t]) => has(t, k))) continue;
+    const label = name, prep = k === "ice" ? "準備済" : "調理中";
+    h += `<tr><th scope="row">${name}</th>`;
+    for (const [id, t] of list) {
+      const s = t.st?.[k] || {};
+      if (!has(t, k)) { h += `<td class="none${waiting(t) ? " wait" : ""}" aria-label="注文なし">—</td>`; continue; }
+      h += `<td class="${s.s ? "s" : s.c ? "c" : ""}${waiting(t) ? " wait" : ""}" data-id="${esc(id)}" data-course="${k}"><div class="pair">`
+        + `<button data-k="c" aria-pressed="${!!s.c}" aria-label="${seatName(t)} ${label} ${prep}">${s.c ? "☑" : "☐"} ${prep}</button>`
+        + `<button data-k="s" aria-pressed="${!!s.s}" aria-label="${seatName(t)} ${label} 提供済み">${s.s ? "☑" : "☐"} 提供</button></div>`;
+      h += "</td>";
+    }
+    h += "</tr>";
+  }
+  wrap.innerHTML = h + "</tbody></table>";
+  wrap.scrollLeft = x; wrap.scrollTop = y;
+}
+
+$("wrap").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.edit) return openEdit(b.dataset.edit);
+  const a = b.dataset.arrive;
+  if (a) { if (tables[a]) { tables[a] = { ...tables[a], arrived: true, arrivedAt: Date.now() }; save(a); $("wrap").scrollLeft = 0; } return; }
+  const td = b.closest("td"); if (!td) return;
+  const { id, course } = td.dataset, t = tables[id]; if (!t) return;
+  const s = { ...(t.st?.[course] || {}) };
+  const k = b.dataset.k;
+  s[k] = !s[k];
+  if (k === "s") s.at = s.s ? Date.now() : 0;
+  tables[id] = { ...t, st: { ...t.st, [course]: s } };
+  save(id);
+});
+
+const option = (v, label) => `<option value="${v}">${label}</option>`;
+$("seat").innerHTML = option("", "選んでください") + SEATS.map(n => option(n, n + "卓")).join("") + option("未定", "未定");
+$("people").innerHTML = Array.from({ length: 10 }, (_, i) => option(i + 1, (i + 1) + "名")).join("");
+const hm = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+const OPEN = 11 * 60, SHUT = 22 * 60;
+const snap = m => Math.min(SHUT, Math.max(OPEN, Math.round(m / 15) * 15));
+const mins = v => { const [h, m] = String(v).split(":"); return Number(h) * 60 + Number(m); };
+$("time").innerHTML = $("end").innerHTML = Array.from({ length: (SHUT - OPEN) / 15 + 1 }, (_, i) => option(hm(OPEN + i * 15), hm(OPEN + i * 15))).join("");
+const menuValue = () => document.querySelector("[name=menu]:checked")?.value;
+const autoEnd = () => hm(snap(mins($("time").value) + (menuValue() === "L" ? 90 : 120)));
+let endTouched = false;
+$("end").addEventListener("change", () => endTouched = true);
+$("time").addEventListener("change", () => { if (!endTouched) $("end").value = autoEnd(); });
+for (const r of document.querySelectorAll("[name=menu]")) r.addEventListener("change", () => { endTouched = false; $("end").value = autoEnd(); });
+function openEdit(id) {
+  editing = id;
+  const t = id ? tables[id] : null, d = new Date();
+  $("editTitle").textContent = id ? "席の情報を編集" : "席を追加";
+  $("seat").value = t?.seat ?? "";
+  $("people").value = t?.people ?? 2;
+  $("time").value = hm(snap(t?.time ? mins(t.time) : d.getHours() * 60 + d.getMinutes()));
+  $("memo").value = t?.memo ?? "";
+  $("err").hidden = true;
+  for (const c of document.querySelectorAll("[name=rice]")) c.checked = !!t?.rice?.[c.value];
+  for (const r of document.querySelectorAll("[name=menu]")) r.checked = !!t && r.value === (t.menu || "A");
+  for (const r of document.querySelectorAll("[name=arrive]")) r.checked = r.value === (t && waiting(t) ? "0" : "1");
+  $("end").value = t?.end ? hm(snap(mins(t.end))) : autoEnd();
+  endTouched = !!t?.end;
+  $("close").hidden = !id;
+  $("edit").showModal();
+}
+$("add").onclick = () => openEdit(null);
+$("cancel").onclick = () => $("edit").close();
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const seat = $("seat").value.trim(), people = parseInt($("people").value, 10);
+  const menu = document.querySelector("[name=menu]:checked")?.value;
+  if (!menu || !seat || !(people >= 1)) { $("err").textContent = "コース、卓番号、人数を入力してください。"; $("err").hidden = false; return; }
+  const rice = {};
+  for (const c of document.querySelectorAll("[name=rice]:checked")) rice[c.value] = 1;
+  if (mins($("end").value) <= mins($("time").value)) { $("err").textContent = "終了時間は開始時間より後にしてください。"; $("err").hidden = false; return; }
+  const arrived = document.querySelector("[name=arrive]:checked")?.value !== "0";
+  const old = tables[editing];
+  const arrivedAt = !arrived ? 0 : old && !waiting(old) ? old.arrivedAt || old.created : Date.now();
+  const id = editing || "t" + Date.now().toString(36);
+  tables[id] = { st: {}, created: Date.now(), closed: false, ...(tables[id] || {}), menu, rice, arrived, arrivedAt, seat, people, time: $("time").value, end: $("end").value, memo: $("memo").value.trim() };
+  $("edit").close(); save(id);
+});
+$("close").onclick = () => {
+  if (tables[editing]) { tables[editing] = { ...tables[editing], closed: true }; save(editing); }
+  $("edit").close();
+};
+
+function renderPast() {
+  const list = sorted(true).reverse();
+  $("pastList").innerHTML = list.length ? list.map(([id, t]) => `<div class="row"><span>${seatName(t)}　${esc(t.people)}名　${esc(t.time)}</span><span><button data-back="${esc(id)}">表に戻す</button> <button data-del="${esc(id)}">削除</button></span></div>`).join("") : "<p>終了した席はまだありません。</p>";
+}
+$("history").onclick = () => { renderPast(); $("past").showModal(); };
+$("pastClose").onclick = () => $("past").close();
+$("pastList").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const { back, del } = b.dataset;
+  if (back && tables[back]) { tables[back] = { ...tables[back], closed: false }; save(back); }
+  else if (del) {
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "もう一度で削除"; return; }
+    delete tables[del]; save(del);
+  }
+  renderPast();
+});
+
+setInterval(render, 30000);
+render();
+
+function useLocal() {
+  try { tables = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { tables = {}; }
+  ready = true; $("add").disabled = false; status("このiPad内に保存します"); render();
+}
+(async () => {
+  let db = null;
+  try { db = await window.claude?.use("db"); } catch {}
+  if (!db) return useLocal();
+  col = db.collection("tables");
+  const timer = setTimeout(() => status("接続できません。通信を確認してください", true), 10000);
+  col.onSnapshot(snap => {
+    const next = {};
+    for (const d of snap.docs) next[d.id] = d.data();
+    for (const id in pending) if (pending[id] > 0) { if (tables[id]) next[id] = tables[id]; else delete next[id]; }
+    tables = next;
+    if (!snap.metadata.fromCache) { clearTimeout(timer); if (!ready) status("保存済み"); ready = true; $("add").disabled = false; }
+    render();
+  }, () => { clearTimeout(timer); status("データを読み込めません。ページを開き直してください", true); });
+})();
+})();
+</script>
+
+</body></html>
